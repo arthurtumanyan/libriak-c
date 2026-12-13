@@ -188,6 +188,11 @@ static void test_stream_limits_and_stop(void) {
     const char big[] = "--B\r\n\r\n0123456789abcdef";
     CHECK_EQ_INT(riak_mpstream_feed(s, big, sizeof big - 1), RIAK_E_HTTP);
     riak_mpstream_free(s);
+    /* so do more blanks after a delimiter than max_part */
+    s = riak_mpstream_new("B", 8, NULL, NULL);
+    const char blanks[] = "--B                ";
+    CHECK_EQ_INT(riak_mpstream_feed(s, blanks, sizeof blanks - 1), RIAK_E_HTTP);
+    riak_mpstream_free(s);
 
     /* the callback can stop parsing */
     size_t calls = 0;

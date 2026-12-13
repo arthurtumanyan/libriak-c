@@ -22,6 +22,8 @@
 - Query API results leave out keys with a NUL byte and count them in
   `riak_client_skipped_names()`, as listings do, instead of returning them
   cut short at the NUL byte.
+- Blanks after a multipart delimiter count against the part size limit of a
+  streamed response.
 
 ## 2.2.4 — 2026-11-19
 
