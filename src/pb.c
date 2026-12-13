@@ -279,6 +279,7 @@ static riak_status attempt_once(riak_client *c, size_t node, unsigned attempt,
     riak_pbconn *k = s->conns[node];
     if (k != NULL && !riak_pbconn_reusable(k)) {
         riak_pbconn_free(k);
+        s->conns[node] = NULL;
         k = NULL;
     }
     if (k == NULL) {

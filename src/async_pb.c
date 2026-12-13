@@ -40,6 +40,7 @@ struct pbop {
 typedef struct {
     riak_pbconn *k;
     int watched; /* RIAK_POLL_* last reported to the external loop */
+    int fd;      /* descriptor that watched was reported for */
     bool kick;   /* needs a step before waiting for events */
 } active_conn;
 
@@ -125,17 +126,23 @@ static bool add_active(riak_pb_async *a, riak_pbconn *k) {
 }
 
 static void watch(riak_pb_async *a, active_conn *e, int events) {
+    if (a->socket_fn && e->watched && e->fd >= 0 && e->fd != e->k->fd) {
+        /* the socket was closed for the next address: the loop drops the old one */
+        a->socket_fn(e->fd, RIAK_POLL_REMOVE, a->loop_ctx);
+        e->watched = 0;
+    }
     if (a->socket_fn && e->k->fd >= 0 && e->watched != events) {
         a->socket_fn(e->k->fd, events ? events : RIAK_POLL_REMOVE, a->loop_ctx);
     }
     e->watched = events;
+    e->fd = e->k->fd;
 }
 
 static void remove_active(riak_pb_async *a, riak_pbconn *k) {
     active_conn *e = find_active(a, k);
     if (e == NULL) return;
-    if (a->socket_fn && e->watched && k->fd >= 0) {
-        a->socket_fn(k->fd, RIAK_POLL_REMOVE, a->loop_ctx);
+    if (a->socket_fn && e->watched && e->fd >= 0) {
+        a->socket_fn(e->fd, RIAK_POLL_REMOVE, a->loop_ctx); /* k->fd may be closed already */
     }
     *e = a->active[--a->n_active];
 }

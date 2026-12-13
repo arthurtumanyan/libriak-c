@@ -95,8 +95,9 @@ static char *request_json(const riak_query *q) {
 }
 
 /* Results come under a member named after the accumulation option: a list
- * of keys, a list of {term: key} objects, a count, or a {term: count} map. */
-static riak_status parse_result(const char *json, riak_query_result *out) {
+ * of keys, a list of {term: key} objects, a count, or a {term: count} map.
+ * Keys with a NUL byte are left out and counted in *skipped. */
+static riak_status parse_result(const char *json, riak_query_result *out, size_t *skipped) {
     json_object *root = json_tokener_parse(json);
     if (root == NULL || !json_object_is_type(root, json_type_object)) {
         json_object_put(root);
@@ -121,8 +122,11 @@ static riak_status parse_result(const char *json, riak_query_result *out) {
             for (size_t i = 0; st == RIAK_OK && i < n; i++) {
                 json_object *e = json_object_array_get_idx(v, i);
                 if (json_object_is_type(e, json_type_string)) {
-                    if (riak_strlist_push(&keys, &kcap, json_object_get_string(e),
-                                          (size_t)json_object_get_string_len(e)) != 0) {
+                    const char *s = json_object_get_string(e);
+                    size_t len = (size_t)json_object_get_string_len(e);
+                    if (riak_name_has_nul(s, len)) {
+                        (*skipped)++;
+                    } else if (riak_strlist_push(&keys, &kcap, s, len) != 0) {
                         st = RIAK_E_NOMEM;
                     }
                 } else if (json_object_is_type(e, json_type_object)) {
@@ -130,6 +134,9 @@ static riak_status parse_result(const char *json, riak_query_result *out) {
                     json_object_object_foreach(e, term, key) {
                         if (!json_object_is_type(key, json_type_string)) {
                             st = RIAK_E_PARSE;
+                        } else if (riak_name_has_nul(json_object_get_string(key),
+                                                     (size_t)json_object_get_string_len(key))) {
+                            (*skipped)++;
                         } else if (riak_strlist_push(&terms, &tcap, term, strlen(term)) != 0 ||
                                    riak_strlist_push(&keys, &kcap, json_object_get_string(key),
                                                      (size_t)json_object_get_string_len(key)) !=
@@ -200,10 +207,12 @@ static riak_status finish(riak_client *c, riak_response *resp, riak_query_result
     if (out->raw == NULL) {
         return riak_set_error(c, RIAK_E_NOMEM, "out of memory");
     }
-    riak_status st = parse_result(out->raw, out);
+    size_t skipped = 0;
+    riak_status st = parse_result(out->raw, out, &skipped);
     if (st != RIAK_OK) {
         return riak_set_error(c, st, "cannot parse query result");
     }
+    riak_skip_names(c, skipped);
     const char *cont = riak_headerlist_get(&resp->headers, "X-Riak-Continuation");
     if (cont && (out->continuation = riak_strdup(cont)) == NULL) {
         return riak_set_error(c, RIAK_E_NOMEM, "out of memory");

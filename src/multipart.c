@@ -197,7 +197,7 @@ static riak_status step(riak_mpstream *s) {
                 if (avail - i == 1 && base[i] != '\r') {
                     return RIAK_E_PARSE;
                 }
-                return RIAK_OK;
+                return avail > s->max_part ? RIAK_E_HTTP : RIAK_OK; /* blanks are buffered */
             }
             if (base[i] != '\r' || base[i + 1] != '\n') {
                 return RIAK_E_PARSE;

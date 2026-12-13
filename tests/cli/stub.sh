@@ -137,6 +137,22 @@ head -n 2 "$work/b.jsonl" >"$work/cut.jsonl"
 expect 1 "$R" restore -b dst2 "$work/cut.jsonl"
 echo '{"format":"other"}' >"$work/bad.jsonl"
 expect 1 "$R" restore "$work/bad.jsonl"
+echo '{"format":null}' >"$work/bad.jsonl"
+expect 1 "$R" restore "$work/bad.jsonl"
+# a JSON null where a string belongs: the entry fails, the rest is restored
+cat >"$work/null.jsonl" <<'JSONL'
+{"format":"riakctl-backup","version":1,"bucket":"nulls"}
+{"key":"d","datatype":null,"value":1}
+{"key":"m","siblings":[{"value":"v","meta":{"m":null}}]}
+{"key":"ok","siblings":[{"value":"v"}]}
+{"end":true,"count":3}
+JSONL
+expect 1 "$R" --compact restore "$work/null.jsonl"
+check "null entries failed" [ "$(jq -c '[.restored, .failed]' "$work/out")" = '[1,2]' ]
+
+# a query request file that is not an object, merged with a flag
+echo '[]' >"$work/q.json"
+expect 2 "$R" query --request "$work/q.json" --max 5 users
 
 # A request straight to the first stub node: stub_http METHOD PATH
 first=${ports%% *}

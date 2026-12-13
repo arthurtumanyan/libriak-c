@@ -221,6 +221,10 @@ static void test_lists(void) {
     CHECK_EQ_INT(riak_list_buckets_stream(c, NULL, on_name, &all), RIAK_OK);
     CHECK_EQ_INT(all.n, 3);
     CHECK_EQ_STR(all.names[1], "n2");
+    /* a stream that fails after delivering names is not restarted */
+    names cut = {0};
+    CHECK_EQ_INT(riak_list_keys_stream(c, NULL, "cut", on_name, &cut), RIAK_E_SERVER);
+    CHECK_EQ_INT(cut.n, 2);
 
     /* a key with a NUL byte is left out and counted, not truncated to "n" */
     CHECK_EQ_INT(riak_client_skipped_names(c), 0);
@@ -1643,27 +1647,16 @@ static void on_timer(long ms, void *ctx) {
     ((loop *)ctx)->timeout = ms;
 }
 
-static void test_async_loop(void) {
-    riak_config cfg;
-    riak_config_init(&cfg);
-    cfg.port = port;
-    riak_async *a = NULL;
-    CHECK_EQ_INT(riak_async_new(&cfg, &a), RIAK_OK);
-    loop l = {.timeout = -1};
-    CHECK_EQ_INT(riak_async_set_loop(a, on_sock, on_timer, &l), RIAK_OK);
-    tally t = {0};
-    for (int i = 0; i < 5; i++) {
-        CHECK_EQ_INT(riak_async_get(a, "b", "k", NULL, on_done, &t), RIAK_OK);
-    }
+static void drive(riak_async *a, loop *l) {
     for (int spins = 0; riak_async_pending(a) > 0 && spins < 1000; spins++) {
         struct pollfd p[16];
-        for (int i = 0; i < l.n; i++) {
-            p[i] = (struct pollfd){.fd = l.fds[i],
-                                   .events = (short)(((l.ev[i] & RIAK_POLL_IN) ? POLLIN : 0) |
-                                                     ((l.ev[i] & RIAK_POLL_OUT) ? POLLOUT : 0))};
+        for (int i = 0; i < l->n; i++) {
+            p[i] = (struct pollfd){.fd = l->fds[i],
+                                   .events = (short)(((l->ev[i] & RIAK_POLL_IN) ? POLLIN : 0) |
+                                                     ((l->ev[i] & RIAK_POLL_OUT) ? POLLOUT : 0))};
         }
-        int n = l.n;
-        int r = poll(p, (nfds_t)n, l.timeout < 0 ? 1000 : (int)l.timeout);
+        int n = l->n;
+        int r = poll(p, (nfds_t)n, l->timeout < 0 ? 1000 : (int)l->timeout);
         if (r == 0) {
             riak_async_on_timeout(a);
             continue;
@@ -1676,8 +1669,37 @@ static void test_async_loop(void) {
             }
         }
     }
+}
+
+static void test_async_loop(void) {
+    riak_config cfg;
+    riak_config_init(&cfg);
+    cfg.port = port;
+    riak_async *a = NULL;
+    CHECK_EQ_INT(riak_async_new(&cfg, &a), RIAK_OK);
+    loop l = {.timeout = -1};
+    CHECK_EQ_INT(riak_async_set_loop(a, on_sock, on_timer, &l), RIAK_OK);
+    tally t = {0};
+    for (int i = 0; i < 5; i++) {
+        CHECK_EQ_INT(riak_async_get(a, "b", "k", NULL, on_done, &t), RIAK_OK);
+    }
+    drive(a, &l);
     CHECK_EQ_INT(t.done, 5);
     CHECK_EQ_INT(t.ok, 5);
+    riak_async_free(a);
+
+    /* the socket of a failed connect is closed: the loop is told to drop it */
+    cfg.port = 1;
+    cfg.max_retries = 0;
+    CHECK_EQ_INT(riak_async_new(&cfg, &a), RIAK_OK);
+    l = (loop){.timeout = -1};
+    CHECK_EQ_INT(riak_async_set_loop(a, on_sock, on_timer, &l), RIAK_OK);
+    tally refused = {0};
+    CHECK_EQ_INT(riak_async_get(a, "b", "k", NULL, on_done, &refused), RIAK_OK);
+    drive(a, &l);
+    CHECK_EQ_INT(refused.done, 1);
+    CHECK_EQ_INT(refused.ok, 0);
+    CHECK_EQ_INT(l.n, 0);
     riak_async_free(a);
 }
 
@@ -1743,6 +1765,16 @@ static void test_tls(void) {
     riak_client_free(c);
     cfg.tls_legacy = false;
     atomic_store(&stub.tls_drop, 0);
+
+    /* an answer sent with the STARTTLS answer, before the handshake, is refused */
+    cfg.username = NULL;
+    cfg.password = NULL;
+    atomic_store(&stub.tls_inject, 1);
+    c = client_cfg(&cfg);
+    CHECK_EQ_INT(riak_ping(c), RIAK_E_TLS);
+    riak_client_free(c);
+    atomic_store(&stub.tls_inject, 0);
+    cfg.username = "alice";
 
     cfg.password = "wrong";
     c = client_cfg(&cfg);

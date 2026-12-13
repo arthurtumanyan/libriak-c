@@ -464,7 +464,7 @@ static void handle_response(riak_pbconn *k) {
     if (code == RIAK_PB_ERROR_RESP) {
         enum riak_retry retry = RIAK_RETRY_NONE;
         k->st = riak_pb_server_error(data, len, k->errmsg, sizeof k->errmsg, &retry);
-        k->retry = retry;
+        k->retry = k->delivered ? RIAK_RETRY_NONE : retry; /* a stream is not restarted */
         k->finished = true;
         /* a request the server's handler crashed on: Riak closes the
          * connection right after this error, so it is not reused */
@@ -633,8 +633,13 @@ int riak_pbconn_step(riak_pbconn *k) {
             if (r == 0) {
                 return k->want;
             }
-            if (r > 0 && setup_reply(k, RIAK_PB_START_TLS, "STARTTLS") && start_tls(k)) {
-                k->state = RIAK_PBC_HANDSHAKE;
+            if (r > 0 && setup_reply(k, RIAK_PB_START_TLS, "STARTTLS")) {
+                if (k->rpos != k->rlen) {
+                    /* bytes sent before the handshake must not pass for protected data */
+                    fail(k, RIAK_E_TLS, "unexpected data after the STARTTLS reply");
+                } else if (start_tls(k)) {
+                    k->state = RIAK_PBC_HANDSHAKE;
+                }
             }
             break;
         case RIAK_PBC_HANDSHAKE: {

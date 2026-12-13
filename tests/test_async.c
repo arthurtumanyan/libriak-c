@@ -167,6 +167,16 @@ static void test_retries(void) {
     CHECK_EQ_INT(post.last, RIAK_E_HTTP);
     CHECK_EQ_INT(post.http, 503);
     riak_async_free(a);
+
+    /* the loop waits for the backoff of a retry, not for its own timeout */
+    a = make(two, 1, 2);
+    tally u = {0};
+    double start = now_ms();
+    CHECK_EQ_INT(riak_async_get(a, "unavailable", "k", NULL, count, &u), RIAK_OK);
+    CHECK_EQ_INT(riak_async_run(a, 5000), 0);
+    CHECK_EQ_INT(u.last, RIAK_E_HTTP);
+    CHECK(now_ms() - start < 1000); /* two retries of 10 and 20 ms */
+    riak_async_free(a);
 }
 
 static void cancelled(riak_async_result *res, void *ctx) {
@@ -542,6 +552,43 @@ static void test_stream_cancel(void) {
     grab_free(&g);
 }
 
+typedef struct {
+    riak_async *a;
+    bool sent;
+    riak_status st;
+    int done_inside; /* completions seen inside the item callback */
+    tally got;
+} relay;
+
+static bool get_from_item(const char *name, size_t len, void *ctx) {
+    (void)name;
+    (void)len;
+    relay *r = ctx;
+    if (!r->sent) {
+        r->sent = true;
+        r->st = riak_async_get(r->a, "ab", "absent", NULL, count, &r->got);
+        r->done_inside = r->got.done;
+    }
+    return true;
+}
+
+/* A request submitted from an item callback runs once the callback returns. */
+static void test_submit_from_item(void) {
+    riak_node node[1] = {{"127.0.0.1", ports[2], 0}};
+    relay r = {.a = make(node, 1, 0)};
+    grab g = {0};
+    CHECK_EQ_INT(riak_async_list_keys_stream(r.a, NULL, "many", get_from_item, &r, take, &g),
+                 RIAK_OK);
+    CHECK_EQ_INT(riak_async_run(r.a, 5000), 0);
+    CHECK_EQ_INT(g.status, RIAK_OK);
+    CHECK_EQ_INT(r.st, RIAK_OK);
+    CHECK_EQ_INT(r.done_inside, 0);
+    CHECK_EQ_INT(r.got.done, 1);
+    CHECK_EQ_INT(r.got.last, RIAK_E_NOT_FOUND);
+    grab_free(&g);
+    riak_async_free(r.a);
+}
+
 int main(void) {
     const char *ps = getenv("RIAK_TEST_PORTS");
     if (ps == NULL || sscanf(ps, "%u,%u,%u", &ports[0], &ports[1], &ports[2]) != 3) {
@@ -557,6 +604,7 @@ int main(void) {
     RUN(test_external_loop);
     RUN(test_data_path);
     RUN(test_stream_cancel);
+    RUN(test_submit_from_item);
     riak_global_cleanup();
     return CHECK_DONE();
 }

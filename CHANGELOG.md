@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- A Protocol Buffers connection with STARTTLS fails with `RIAK_E_TLS` when
+  the server sends data together with its STARTTLS answer; such data was
+  taken as an answer received over TLS.
+- A Protocol Buffers request no longer uses a freed connection (and the
+  client no longer frees it twice) after a new connection to the node could
+  not be allocated.
+- A Protocol Buffers stream (key listing, streamed index query, object
+  fold) that the server ends with "timeout" or "overload" after delivering
+  items is no longer restarted, so the items are not delivered twice.
+- With an external event loop, the socket of a failed Protocol Buffers
+  connect is reported with `RIAK_POLL_REMOVE` when it is closed.
+- The built-in async loop over HTTP waits for the backoff of a retry
+  instead of up to one second.
+- An async HTTP request submitted from an item callback (e.g. of a streamed
+  key listing) is started when the callback returns instead of failing with
+  `RIAK_E_NOMEM`.
+- Query API results leave out keys with a NUL byte and count them in
+  `riak_client_skipped_names()`, as listings do, instead of returning them
+  cut short at the NUL byte.
+- Blanks after a multipart delimiter count against the part size limit of a
+  streamed response.
+- riakctl restore reports a JSON `null` where a string belongs (the header
+  format, a data type, metadata, index or set values) instead of crashing.
+- `riakctl query --request FILE` with a flag such as `--max` reports a
+  request that is not a JSON object instead of aborting.
+- `riakctl aae compare --peer` uses a plain connection for a `pb://` or
+  `http://` peer when the main URL is `pbs://` or `https://`.
+
 ## 2.2.4 — 2026-11-19
 
 ### Fixed

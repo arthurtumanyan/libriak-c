@@ -67,6 +67,18 @@ endif()
 list(APPEND RIAK_PB_TEST_ENV TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan.supp)
 set_tests_properties(pb PROPERTIES ENVIRONMENT "${RIAK_PB_TEST_ENV}")
 
+# Allocation failures in the library: its objects are linked with malloc()
+# wrapped, which GNU ld and lld support
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(test_oom test_oom.c)
+  target_link_libraries(test_oom PRIVATE riak_objects riak_pbgen Threads::Threads riak_warnings)
+  target_link_options(test_oom PRIVATE -Wl,--wrap=malloc)
+  target_compile_definitions(test_oom PRIVATE _POSIX_C_SOURCE=200809L)
+  add_test(NAME oom COMMAND test_oom)
+  set_tests_properties(oom PROPERTIES TIMEOUT 60
+                       ENVIRONMENT LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp)
+endif()
+
 add_executable(test_threads test_threads.c)
 target_link_libraries(test_threads PRIVATE riak riak_pbgen OpenSSL::SSL ZLIB::ZLIB Threads::Threads
                       riak_warnings)

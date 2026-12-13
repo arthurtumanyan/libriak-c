@@ -9,6 +9,7 @@
 | `async` | The asynchronous API, including an external `poll()` loop | Python 3 |
 | `tls` | Certificate verification, client certificates, Basic auth | Python 3, OpenSSL |
 | `pb` | The Protocol Buffers transport against the in-process stub of `tests/stub_pb.h`: every operation, retries, timeouts, connection reuse, async requests, STARTTLS and authentication | OpenSSL for the TLS part |
+| `oom` | Allocation failures in the library, against the in-process stub of `tests/stub_pb.h`; `malloc()` is wrapped at link time (Linux only) | — |
 | `threads` | Eight threads with one client each, on both transports, every result checked; with `-DRIAK_SANITIZE=thread` ThreadSanitizer checks the library for data races | Python 3 for the HTTP part |
 | `docs` | API names used in `README.md` and `docs/` exist; complete example programs build | Python 3 |
 | `live` | Everything against a real Riak node | `RIAK_TEST_URL` |

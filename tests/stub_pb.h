@@ -43,6 +43,7 @@ static struct {
     atomic_int drop;        /* close the connection on this many gets first */
     atomic_int auth_ok;     /* successful authentications */
     atomic_int tls_drop;    /* answer STARTTLS, then close like an old TLS server */
+    atomic_int tls_inject;  /* send a ping answer with the STARTTLS answer, before TLS */
     atomic_int tls_version; /* protocol of the latest TLS session, e.g. TLS1_3_VERSION */
     char client_id[64];
     /* last put */
@@ -1207,7 +1208,15 @@ static int stub_handle(stub_conn *c, uint8_t code, const uint8_t *buf, size_t le
         RpbListKeysReq *q = rpb_list_keys_req__unpack(NULL, len, buf);
         if (q == NULL) return -1;
         int nul = stub_is(q->bucket, "nulkeys");
+        int cut = stub_is(q->bucket, "cut");
         rpb_list_keys_req__free_unpacked(q, NULL);
+        if (cut) { /* a node that times out in the middle of the listing */
+            ProtobufCBinaryData names[2] = {stub_bin("n1"), stub_bin("n2")};
+            RpbListKeysResp r = RPB_LIST_KEYS_RESP__INIT;
+            r.n_keys = 2;
+            r.keys = names;
+            return stub_send(c, 18, &r.base) != 0 ? -1 : stub_error(c, "timeout");
+        }
         return stub_names(c, 18, 1, nul);
     }
     case 19:
@@ -1321,7 +1330,13 @@ static int stub_handle(stub_conn *c, uint8_t code, const uint8_t *buf, size_t le
     }
     case 255:
         if (stub_tls_ctx == NULL) return stub_error(c, "Security not enabled");
-        if (stub_send(c, 255, NULL) != 0 || atomic_load(&stub.tls_drop)) return -1;
+        if (atomic_load(&stub.tls_inject)) {
+            static const uint8_t both[] = {0, 0, 0, 1, 255, 0, 0, 0, 1, 2};
+            if (stub_io(c, (void *)(uintptr_t)both, sizeof both, 1) != 0) return -1;
+        } else if (stub_send(c, 255, NULL) != 0) {
+            return -1;
+        }
+        if (atomic_load(&stub.tls_drop)) return -1;
         c->ssl = SSL_new(stub_tls_ctx);
         SSL_set_fd(c->ssl, c->fd);
         if (SSL_accept(c->ssl) != 1) return -1;
