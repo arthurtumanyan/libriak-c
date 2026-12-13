@@ -12,6 +12,8 @@
 - A Protocol Buffers stream (key listing, streamed index query, object
   fold) that the server ends with "timeout" or "overload" after delivering
   items is no longer restarted, so the items are not delivered twice.
+- With an external event loop, the socket of a failed Protocol Buffers
+  connect is reported with `RIAK_POLL_REMOVE` when it is closed.
 
 ## 2.2.4 — 2026-11-19
 
