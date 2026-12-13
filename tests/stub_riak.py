@@ -410,6 +410,10 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             LAST["query"] = req
         opt = req.get("accumulation_option", "keys")
+        if bucket == "nulkeys":  # a key with a NUL byte, plain and with its term
+            keys = ["a\0b", "c"]
+            self._json(200, {opt: keys if opt == "keys" else [{"t" + k[0]: k} for k in keys]})
+            return
         if not req.get("query_list"):
             self._json(400, {"error": "No valid query provided"})
         elif opt in ("keys", "raw_keys"):

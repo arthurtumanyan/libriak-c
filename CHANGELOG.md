@@ -19,6 +19,9 @@
 - An async HTTP request submitted from an item callback (e.g. of a streamed
   key listing) is started when the callback returns instead of failing with
   `RIAK_E_NOMEM`.
+- Query API results leave out keys with a NUL byte and count them in
+  `riak_client_skipped_names()`, as listings do, instead of returning them
+  cut short at the NUL byte.
 
 ## 2.2.4 — 2026-11-19
 

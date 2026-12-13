@@ -1521,6 +1521,21 @@ static void test_query_api_http(void) {
     CHECK_EQ_INT(riak_query_run(rc, "qb", &q, &r), RIAK_E_HTTP);
     q.accumulation_option = NULL;
 
+    /* a key with a NUL byte is left out and counted, not cut short to "a" */
+    uint64_t skipped = riak_client_skipped_names(rc);
+    CHECK_EQ_INT(riak_query_run(rc, "nulkeys", &q, &r), RIAK_OK);
+    CHECK_EQ_INT(r.count, 1);
+    CHECK_EQ_STR(r.keys[0], "c");
+    riak_query_result_free(&r);
+    q.accumulation_option = "terms";
+    CHECK_EQ_INT(riak_query_run(rc, "nulkeys", &q, &r), RIAK_OK);
+    CHECK_EQ_INT(r.count, 1);
+    CHECK_EQ_STR(r.keys[0], "c");
+    CHECK_EQ_STR(r.terms[0], "tc");
+    riak_query_result_free(&r);
+    CHECK_EQ_INT(riak_client_skipped_names(rc) - skipped, 2);
+    q.accumulation_option = NULL;
+
     /* plain keys mixed with {term: key} entries: no consistent result */
     stub_flag("malformed", 1);
     CHECK_EQ_INT(riak_query_run(rc, "qb", &q, &r), RIAK_E_PARSE);
