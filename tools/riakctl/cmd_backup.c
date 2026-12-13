@@ -425,6 +425,9 @@ static bool sib_decode(json_object *o, rs_sib *s) {
             return false;
         }
         json_object_object_foreach(v, name, val) {
+            if (json_object_is_type(val, json_type_null)) {
+                return false;
+            }
             s->meta[s->n_meta].name = name;
             s->meta[s->n_meta++].value = json_object_get_string(val);
         }
@@ -446,6 +449,9 @@ static bool sib_decode(json_object *o, rs_sib *s) {
                 json_object *e = json_object_is_type(ivals, json_type_array)
                                      ? json_object_array_get_idx(ivals, i)
                                      : ivals;
+                if (json_object_is_type(e, json_type_null)) {
+                    return false;
+                }
                 s->indexes[s->n_indexes].name = iname;
                 s->indexes[s->n_indexes++].value = json_object_get_string(e);
             }
@@ -693,6 +699,9 @@ static bool set_adds(json_object *a, const riak_dt_value *cur, riak_dt_op *(*get
     }
     for (size_t i = 0; i < json_object_array_length(a); i++) {
         const char *el = json_object_get_string(json_object_array_get_idx(a, i));
+        if (el == NULL) {
+            return false; /* a JSON null */
+        }
         if (!has_element(cur, el)) {
             riak_dt_op_add(get(arg), el);
             (*changes)++;
@@ -778,6 +787,7 @@ static bool restore_datatype(rs_ctx *r, const char *key, json_object *e) {
     json_object *jt, *val;
     riak_dt_type t;
     if (!json_object_object_get_ex(e, "datatype", &jt) ||
+        !json_object_is_type(jt, json_type_string) ||
         !rc_dt_from_name(json_object_get_string(jt), &t) ||
         !json_object_object_get_ex(e, "value", &val)) {
         rc_warn("restore: key %s: invalid data type entry", key);
@@ -1004,6 +1014,7 @@ static json_object *read_header(FILE *f, const char *path, unsigned long long *l
         h = rc_parse_json(line, path);
         json_object *fmt, *ver;
         if (h && (!json_object_object_get_ex(h, "format", &fmt) ||
+                  !json_object_is_type(fmt, json_type_string) ||
                   strcmp(json_object_get_string(fmt), BACKUP_FORMAT) != 0 ||
                   !json_object_object_get_ex(h, "version", &ver) ||
                   json_object_get_int(ver) != BACKUP_VERSION)) {

@@ -24,6 +24,8 @@
   cut short at the NUL byte.
 - Blanks after a multipart delimiter count against the part size limit of a
   streamed response.
+- riakctl restore reports a JSON `null` where a string belongs (the header
+  format, a data type, metadata, index or set values) instead of crashing.
 
 ## 2.2.4 — 2026-11-19
 
