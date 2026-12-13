@@ -633,8 +633,13 @@ int riak_pbconn_step(riak_pbconn *k) {
             if (r == 0) {
                 return k->want;
             }
-            if (r > 0 && setup_reply(k, RIAK_PB_START_TLS, "STARTTLS") && start_tls(k)) {
-                k->state = RIAK_PBC_HANDSHAKE;
+            if (r > 0 && setup_reply(k, RIAK_PB_START_TLS, "STARTTLS")) {
+                if (k->rpos != k->rlen) {
+                    /* bytes sent before the handshake must not pass for protected data */
+                    fail(k, RIAK_E_TLS, "unexpected data after the STARTTLS reply");
+                } else if (start_tls(k)) {
+                    k->state = RIAK_PBC_HANDSHAKE;
+                }
             }
             break;
         case RIAK_PBC_HANDSHAKE: {

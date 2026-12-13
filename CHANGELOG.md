@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- A Protocol Buffers connection with STARTTLS fails with `RIAK_E_TLS` when
+  the server sends data together with its STARTTLS answer; such data was
+  taken as an answer received over TLS.
+
 ## 2.2.4 — 2026-11-19
 
 ### Fixed

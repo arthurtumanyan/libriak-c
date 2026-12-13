@@ -1744,6 +1744,16 @@ static void test_tls(void) {
     cfg.tls_legacy = false;
     atomic_store(&stub.tls_drop, 0);
 
+    /* an answer sent with the STARTTLS answer, before the handshake, is refused */
+    cfg.username = NULL;
+    cfg.password = NULL;
+    atomic_store(&stub.tls_inject, 1);
+    c = client_cfg(&cfg);
+    CHECK_EQ_INT(riak_ping(c), RIAK_E_TLS);
+    riak_client_free(c);
+    atomic_store(&stub.tls_inject, 0);
+    cfg.username = "alice";
+
     cfg.password = "wrong";
     c = client_cfg(&cfg);
     CHECK_EQ_INT(riak_ping(c), RIAK_E_UNAUTHORIZED);
