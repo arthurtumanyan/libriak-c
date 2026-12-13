@@ -28,6 +28,8 @@
   format, a data type, metadata, index or set values) instead of crashing.
 - `riakctl query --request FILE` with a flag such as `--max` reports a
   request that is not a JSON object instead of aborting.
+- `riakctl aae compare --peer` uses a plain connection for a `pb://` or
+  `http://` peer when the main URL is `pbs://` or `https://`.
 
 ## 2.2.4 — 2026-11-19
 

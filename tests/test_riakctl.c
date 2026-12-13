@@ -41,6 +41,18 @@ static void test_urls(void) {
     CHECK_EQ_INT(c.nodes[0].port, 18087);
     rc_conn_free(&c);
 
+    /* a peer is set up on a copy of the main configuration: an explicit plain
+     * scheme turns off the TLS of a pbs:// or https:// main connection */
+    const char *plain[] = {"pb://peer", "http://peer"};
+    for (size_t i = 0; i < 2; i++) {
+        memset(&c, 0, sizeof c);
+        riak_config_init(&c.cfg);
+        c.cfg.tls = true;
+        CHECK_EQ_INT(rc_conn_setup(&c, plain[i]), RC_OK);
+        CHECK(!c.cfg.tls);
+        rc_conn_free(&c);
+    }
+
     CHECK_EQ_INT(setup(&c, "http://[::1]:8098/ignored/path"), RC_OK);
     CHECK_EQ_INT(c.cfg.transport, RIAK_TRANSPORT_HTTP);
     CHECK_EQ_STR(c.nodes[0].host, "::1");

@@ -134,11 +134,13 @@ int rc_conn_setup(rc_conn *c, const char *urls) {
     riak_config *cfg = &c->cfg;
     if (scheme == NULL || (scheme_len == 2 && strncmp(scheme, "pb", 2) == 0)) {
         cfg->transport = RIAK_TRANSPORT_PB;
+        cfg->tls = cfg->tls && scheme == NULL; /* pb:// is plain */
     } else if (scheme_len == 3 && strncmp(scheme, "pbs", 3) == 0) {
         cfg->transport = RIAK_TRANSPORT_PB;
         cfg->tls = true;
     } else if (scheme_len == 4 && strncmp(scheme, "http", 4) == 0) {
         cfg->transport = RIAK_TRANSPORT_HTTP;
+        cfg->tls = false;
     } else if (scheme_len == 5 && strncmp(scheme, "https", 5) == 0) {
         cfg->transport = RIAK_TRANSPORT_HTTP;
         cfg->tls = true;
