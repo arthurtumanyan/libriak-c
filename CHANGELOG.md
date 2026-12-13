@@ -26,6 +26,8 @@
   streamed response.
 - riakctl restore reports a JSON `null` where a string belongs (the header
   format, a data type, metadata, index or set values) instead of crashing.
+- `riakctl query --request FILE` with a flag such as `--max` reports a
+  request that is not a JSON object instead of aborting.
 
 ## 2.2.4 — 2026-11-19
 

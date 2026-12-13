@@ -150,6 +150,10 @@ JSONL
 expect 1 "$R" --compact restore "$work/null.jsonl"
 check "null entries failed" [ "$(jq -c '[.restored, .failed]' "$work/out")" = '[1,2]' ]
 
+# a query request file that is not an object, merged with a flag
+echo '[]' >"$work/q.json"
+expect 2 "$R" query --request "$work/q.json" --max 5 users
+
 # A request straight to the first stub node: stub_http METHOD PATH
 first=${ports%% *}
 stub_http() {

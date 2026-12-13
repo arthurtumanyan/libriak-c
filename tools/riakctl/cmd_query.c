@@ -334,9 +334,12 @@ int rc_cmd_query(rc_ctx *x, int argc, char **argv) {
             rc = RC_ERROR;
             goto out;
         }
-        /* command-line flags override the file */
-        json_object_object_foreach(req, name, val) {
-            json_object_object_add(r, name, json_object_get(val));
+        /* command-line flags override the file; a request that is not an
+         * object is reported by query_from_json() */
+        if (json_object_is_type(r, json_type_object)) {
+            json_object_object_foreach(req, name, val) {
+                json_object_object_add(r, name, json_object_get(val));
+            }
         }
         json_object_put(req);
         req = r;
