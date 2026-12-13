@@ -6,6 +6,9 @@
 - A Protocol Buffers connection with STARTTLS fails with `RIAK_E_TLS` when
   the server sends data together with its STARTTLS answer; such data was
   taken as an answer received over TLS.
+- A Protocol Buffers request no longer uses a freed connection (and the
+  client no longer frees it twice) after a new connection to the node could
+  not be allocated.
 
 ## 2.2.4 — 2026-11-19
 
