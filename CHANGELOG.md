@@ -9,6 +9,9 @@
 - A Protocol Buffers request no longer uses a freed connection (and the
   client no longer frees it twice) after a new connection to the node could
   not be allocated.
+- A Protocol Buffers stream (key listing, streamed index query, object
+  fold) that the server ends with "timeout" or "overload" after delivering
+  items is no longer restarted, so the items are not delivered twice.
 
 ## 2.2.4 — 2026-11-19
 

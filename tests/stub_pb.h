@@ -1208,7 +1208,15 @@ static int stub_handle(stub_conn *c, uint8_t code, const uint8_t *buf, size_t le
         RpbListKeysReq *q = rpb_list_keys_req__unpack(NULL, len, buf);
         if (q == NULL) return -1;
         int nul = stub_is(q->bucket, "nulkeys");
+        int cut = stub_is(q->bucket, "cut");
         rpb_list_keys_req__free_unpacked(q, NULL);
+        if (cut) { /* a node that times out in the middle of the listing */
+            ProtobufCBinaryData names[2] = {stub_bin("n1"), stub_bin("n2")};
+            RpbListKeysResp r = RPB_LIST_KEYS_RESP__INIT;
+            r.n_keys = 2;
+            r.keys = names;
+            return stub_send(c, 18, &r.base) != 0 ? -1 : stub_error(c, "timeout");
+        }
         return stub_names(c, 18, 1, nul);
     }
     case 19:

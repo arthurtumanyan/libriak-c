@@ -221,6 +221,10 @@ static void test_lists(void) {
     CHECK_EQ_INT(riak_list_buckets_stream(c, NULL, on_name, &all), RIAK_OK);
     CHECK_EQ_INT(all.n, 3);
     CHECK_EQ_STR(all.names[1], "n2");
+    /* a stream that fails after delivering names is not restarted */
+    names cut = {0};
+    CHECK_EQ_INT(riak_list_keys_stream(c, NULL, "cut", on_name, &cut), RIAK_E_SERVER);
+    CHECK_EQ_INT(cut.n, 2);
 
     /* a key with a NUL byte is left out and counted, not truncated to "n" */
     CHECK_EQ_INT(riak_client_skipped_names(c), 0);

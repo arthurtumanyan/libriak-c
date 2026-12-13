@@ -464,7 +464,7 @@ static void handle_response(riak_pbconn *k) {
     if (code == RIAK_PB_ERROR_RESP) {
         enum riak_retry retry = RIAK_RETRY_NONE;
         k->st = riak_pb_server_error(data, len, k->errmsg, sizeof k->errmsg, &retry);
-        k->retry = retry;
+        k->retry = k->delivered ? RIAK_RETRY_NONE : retry; /* a stream is not restarted */
         k->finished = true;
         /* a request the server's handler crashed on: Riak closes the
          * connection right after this error, so it is not reused */
