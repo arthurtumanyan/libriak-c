@@ -45,6 +45,7 @@ struct riak_async {
     riak_timer_fn timer_fn;
     void *loop_ctx;
     long long curl_deadline; /* ms, 0 = none */
+    bool in_curl;            /* inside libcurl, which refuses new transfers there */
 };
 
 static CURL *take_handle(riak_async *a) {
@@ -102,6 +103,11 @@ static void complete(riak_async *a, op *o, riak_status st) {
 }
 
 static void start_attempt(riak_async *a, op *o) {
+    if (a->in_curl) {
+        /* submitted from an item callback: started by the loop right after */
+        o->retry_at = 1;
+        return;
+    }
     o->retry_at = 0;
     CURL *h = take_handle(a);
     riak_status st =
@@ -210,7 +216,9 @@ size_t riak_async_run(riak_async *a, long timeout_ms) {
     long long deadline = timeout_ms >= 0 ? riak_now_ms() + timeout_ms : 0;
     for (;;) {
         int running = 0;
+        a->in_curl = true;
         curl_multi_perform(a->multi, &running);
+        a->in_curl = false;
         drain(a);
         /* after drain(): the retries it schedules are included in the wait */
         long long next_retry = start_due_retries(a);
@@ -297,7 +305,9 @@ void riak_async_on_socket(riak_async *a, int fd, int events) {
     int mask = (int)(((ev & (unsigned)RIAK_POLL_IN) ? (unsigned)CURL_CSELECT_IN : 0U) |
                      ((ev & (unsigned)RIAK_POLL_OUT) ? (unsigned)CURL_CSELECT_OUT : 0U));
     int running;
+    a->in_curl = true;
     curl_multi_socket_action(a->multi, (curl_socket_t)fd, mask, &running);
+    a->in_curl = false;
     drain(a);
     rearm_timer(a);
 }
@@ -312,10 +322,14 @@ void riak_async_on_timeout(riak_async *a) {
     if (a->curl_deadline && riak_now_ms() >= a->curl_deadline) {
         a->curl_deadline = 0;
     }
+    a->in_curl = true;
     curl_multi_socket_action(a->multi, CURL_SOCKET_TIMEOUT, 0, &running);
+    a->in_curl = false;
     drain(a);
     start_due_retries(a);
+    a->in_curl = true;
     curl_multi_socket_action(a->multi, CURL_SOCKET_TIMEOUT, 0, &running);
+    a->in_curl = false;
     drain(a);
     rearm_timer(a);
 }

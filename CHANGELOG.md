@@ -16,6 +16,9 @@
   connect is reported with `RIAK_POLL_REMOVE` when it is closed.
 - The built-in async loop over HTTP waits for the backoff of a retry
   instead of up to one second.
+- An async HTTP request submitted from an item callback (e.g. of a streamed
+  key listing) is started when the callback returns instead of failing with
+  `RIAK_E_NOMEM`.
 
 ## 2.2.4 — 2026-11-19
 
