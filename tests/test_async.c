@@ -167,6 +167,16 @@ static void test_retries(void) {
     CHECK_EQ_INT(post.last, RIAK_E_HTTP);
     CHECK_EQ_INT(post.http, 503);
     riak_async_free(a);
+
+    /* the loop waits for the backoff of a retry, not for its own timeout */
+    a = make(two, 1, 2);
+    tally u = {0};
+    double start = now_ms();
+    CHECK_EQ_INT(riak_async_get(a, "unavailable", "k", NULL, count, &u), RIAK_OK);
+    CHECK_EQ_INT(riak_async_run(a, 5000), 0);
+    CHECK_EQ_INT(u.last, RIAK_E_HTTP);
+    CHECK(now_ms() - start < 1000); /* two retries of 10 and 20 ms */
+    riak_async_free(a);
 }
 
 static void cancelled(riak_async_result *res, void *ctx) {

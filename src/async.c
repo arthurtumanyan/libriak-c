@@ -209,10 +209,11 @@ size_t riak_async_run(riak_async *a, long timeout_ms) {
     if (a->pb) return riak_pb_async_run(a->pb, timeout_ms);
     long long deadline = timeout_ms >= 0 ? riak_now_ms() + timeout_ms : 0;
     for (;;) {
-        long long next_retry = start_due_retries(a);
         int running = 0;
         curl_multi_perform(a->multi, &running);
         drain(a);
+        /* after drain(): the retries it schedules are included in the wait */
+        long long next_retry = start_due_retries(a);
         if (a->pending == 0) {
             return 0;
         }
