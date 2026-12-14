@@ -2,7 +2,7 @@
 # tarball into the same three packages as cpack -G RPM.
 
 Name:           libriak-c
-Version:        2.2.4
+Version:        2.2.5
 Release:        1%{?dist}
 Summary:        C client for Riak KV (Protocol Buffers and HTTP)
 License:        GPL-3.0-or-later AND Apache-2.0
@@ -79,6 +79,9 @@ rm -rf %{buildroot}%{_docdir}/%{name}
 %{_mandir}/man1/riakctl.1*
 
 %changelog
+* Mon Dec 14 2026 Arthur Tumanyan <arthurtumanyan@gmail.com> - 2.2.5-1
+- Release 2.2.5
+
 * Thu Nov 19 2026 Arthur Tumanyan <arthurtumanyan@gmail.com> - 2.2.4-1
 - Release 2.2.4
 
