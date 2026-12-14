@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.5 — 2026-12-14
 
 ### Fixed
 - A Protocol Buffers connection with STARTTLS fails with `RIAK_E_TLS` when
